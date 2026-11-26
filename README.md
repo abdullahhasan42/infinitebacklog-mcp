@@ -1,13 +1,14 @@
 ![Infinite Backlog MCP](docs/assets/readme-header.svg)
 
-# Infinite Backlog MCP
+<h1 align="center">Infinite Backlog MCP</h1>
 
-An [MCP](https://modelcontextprotocol.io/) server that lets an AI assistant manage your [Infinite Backlog](https://infinitebacklog.net/) account.
-
-![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)
-![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)
-![MCP](https://img.shields.io/badge/protocol-MCP-555555.svg)
-[![Listed on mcpservers.org](https://mcpservers.org/badge.svg)](https://mcpservers.org/servers/abdullahhasan42/infinitebacklog-mcp)
+<p align="center">An <a href="https://modelcontextprotocol.io/">MCP</a> server that lets an AI assistant manage your <a href="https://infinitebacklog.net/">Infinite Backlog</a> account.</p>
+<p align="center">
+  <img src="https://img.shields.io/badge/python-3.11%2B-blue.svg" alt="Python 3.11+" />
+  <img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT" />
+  <img src="https://img.shields.io/badge/protocol-MCP-555555.svg" alt="MCP" />
+   <a href="https://mcpservers.org/servers/abdullahhasan42/infinitebacklog-mcp"><img src="https://mcpservers.org/badge.svg" alt="Listed on mcpservers.org"></a>
+</p>
 
 ## Goals
 
