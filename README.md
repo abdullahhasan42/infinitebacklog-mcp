@@ -243,3 +243,5 @@ Windows only for now. Other systems are untested. The code is written for them, 
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+<img src="https://hits.sh/github.com/abdullahhasan42/infinitebacklog-mcp.svg" width="1" height="1" alt="" />
