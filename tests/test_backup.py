@@ -98,7 +98,7 @@ class RefusalTests(Case):
         return caught.exception
 
     async def backed_up(self, kind):
-        self.fresh()
+        self.fresh(kind)
         reply = await self.delete(kind)
         self.net.calls.clear()
         return reply["backup"]

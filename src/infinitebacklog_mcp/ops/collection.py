@@ -6,7 +6,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import Field
 
-from ..client import GameCopy, IBClient, clean_slug, pick_row, rows_of, unexpected_reply
+from ..client import GameCopy, IBClient, clean_slug, rows_of, unexpected_reply
 from ..config import (
     ACQUISITION_NAMES,
     ADDON_CATEGORIES,
@@ -273,11 +273,7 @@ async def get_copies(
     game_id = int(game["id"])
     rows = await client.copies(game_id)
     if collection_id is not None:
-        try:
-            rows = [pick_row(rows, collection_id)]
-        except OpError as error:
-            error.details["slug"] = safe
-            raise
+        rows = [await client.pick_copy(rows, collection_id, safe)]
     names = await platform_names(client)
     attachable = None
     if include and "content" in include:

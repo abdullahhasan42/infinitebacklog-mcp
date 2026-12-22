@@ -111,6 +111,20 @@ class OperationTests(Case):
             {"slug": "hades", "full": True},
         ])
 
+    def test_a_flag_for_a_value_without_one_is_explained(self):
+        for argv in (("get-item", "--slug", "hades"), ("get-item", "--slug=hades"), ("set-item", "hades", "--slug", "x")):
+            with self.subTest(argv):
+                code, _, err = self.ibl(*argv)
+                self.assertEqual(code, 2)
+                self.assertIn("Type the value of slug without a flag.", err)
+        self.assertNotIn("without a flag", self.ibl("get-item", "hades", "--slugs")[2])
+
+    @unittest.skipUnless(sys.platform == "win32", "only Windows calls NUL a terminal")
+    def test_nul_is_not_a_terminal(self):
+        with open(os.devnull, encoding="utf-8") as nothing, patch.object(sys, "stdin", nothing):
+            self.assertTrue(nothing.isatty())
+            self.assertFalse(cli._has_terminal())
+
     def test_exit_codes(self):
         cases = [
             (("get-item", "hades"), 0),

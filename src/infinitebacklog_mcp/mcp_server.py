@@ -131,7 +131,8 @@ def _not_approved() -> OpError:
     return OpError(
         "not_approved",
         "This was not approved, so nothing was changed.",
-        hint="Do not try again unless the user asks you to.",
+        hint="Do not try again unless the user asks you to. If they saw no question, this app cannot show one, "
+             "and they can run the ibl command in a terminal instead.",
         failure="input",
     )
 

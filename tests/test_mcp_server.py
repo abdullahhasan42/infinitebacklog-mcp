@@ -213,6 +213,7 @@ class PromptTests(Case):
                     result = await self.run_delete(Prompt(reply))
                 self.assertEqual((result.is_error, body(result)["error"]), (True, "not_approved"))
                 self.assertIn("nothing was changed", body(result)["message"])
+                self.assertIn("run the ibl command in a terminal", body(result)["hint"])
         self.assertEqual(sample_ops.WRITES, [])
 
     async def test_a_made_up_code_does_not_buy_a_real_one(self):

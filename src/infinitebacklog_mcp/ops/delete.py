@@ -191,10 +191,14 @@ async def _content(client: IBClient, args: dict) -> _Target:
 
 async def _rating(client: IBClient, args: dict) -> _Target:
     me = await client.user()
-    _, game, name = await _game(client, args["slug"])
+    slug, game, name = await _game(client, args["slug"])
     record = await my_rating(client, me.id, game["id"])
     if record is None:
         raise _not_found("no_rating", f"You have not rated {name}.", "There is nothing to delete.")
+    # The site refuses this too, but only after a backup nobody needs has been saved.
+    if await _my_review(client, me.username, slug) is not None:
+        raise OpError("review_attached", f"Your review of {name} uses this rating.",
+                      hint="Delete the review first, then the rating.", failure="input")
     scores = {k: v for k, v in (rating_view(record) or {}).items() if k != "id"}
     return _Target(
         f"your rating of {name}",

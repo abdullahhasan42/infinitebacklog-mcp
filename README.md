@@ -143,6 +143,7 @@ These environment variables are optional. Put them in the `env` part of your MCP
 - It calls only the API addresses on its own list, and only on infinitebacklog.net.
 - It does not get past a captcha or a second sign-in step. If the site asks for one, `ibl login` stops and says so.
 - A submitted playtime cannot be deleted, only replaced.
+- The site posts some changes to the public feed on your profile, such as a game added to your wishlist. Deleting the item does not remove the post.
 - It is used and tested on Windows. macOS and Linux should work, except for the sign-in window; reports are welcome.
 
 ## Working on the code

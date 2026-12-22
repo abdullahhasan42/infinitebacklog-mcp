@@ -382,11 +382,20 @@ class LookupTests(Case):
                 net = FakeTransport()
                 net.on("GET", SLUG_PATH, [GAME])
                 net.on("GET", "/user_collections", rows)
+                net.on("GET", "/startup", {"platforms": [{"id": COPY["platform_id"], "name": "Windows PC"}]})
                 error = await self.fails(signed_in_client(net).game_copy("hades--1", wanted), code, failure)
                 self.assertEqual(error.details["slug"], "hades--1")
                 if code != "not_in_collection":
                     self.assertEqual([c["id"] for c in error.details["copies"]], [r["id"] for r in rows])
-                    self.assertEqual(error.details["copies"][0]["status_name"], "Playing")
+                    first = error.details["copies"][0]
+                    self.assertEqual((first["platform"], first["status_name"]), ("Windows PC", "Playing"))
+
+    async def test_a_choice_of_copies_survives_a_failed_platform_lookup(self):
+        self.net.on("GET", SLUG_PATH, [GAME])
+        self.net.on("GET", "/user_collections", [COPY, {**COPY, "id": 12}])
+        self.net.on("GET", "/startup", {"error": "down"}, status=500)
+        error = await self.fails(self.client.game_copy("hades--1"), "collection_id_required", "input")
+        self.assertEqual([c["id"] for c in error.details["copies"]], [COPY["id"], 12])
 
     async def test_a_missing_game_raises_before_the_collection_is_read(self):
         self.net.on("GET", SLUG_PATH, [])

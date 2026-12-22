@@ -7,7 +7,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import Field
 
-from ..client import IBClient, pick_row, rows_of, unexpected_reply
+from ..client import IBClient, clean_slug, rows_of, unexpected_reply
 from ..config import PLAY_RECORD_TYPES
 from ..normalize import normalize_play_record_type, text_to_html
 from ..registry import OpError, op
@@ -424,12 +424,12 @@ async def link_play_records(
     ],
 ) -> dict:
     """Copy play records to another copy of the same game, share them with it, or stop sharing.
-    copy needs a target without any."""
+    copy needs a target without any, and resets ticks and progress."""
     async with client.write_lock():
         game = await client.game(slug)
         copies = await client.copies(int(game["id"]))
-        source = pick_row(copies, from_collection_id)
-        target = pick_row(copies, to_collection_id)
+        source = await client.pick_copy(copies, from_collection_id, clean_slug(slug))
+        target = await client.pick_copy(copies, to_collection_id, clean_slug(slug))
         stats_id = source.get("gameplay_stats_id")
         if not stats_id:
             raise OpError(
