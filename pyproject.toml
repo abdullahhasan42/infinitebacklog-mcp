@@ -1,11 +1,11 @@
 [project]
 name = "infinitebacklog-mcp"
 version = "2.1.0"
-description = "API-only MCP server for Infinite Backlog v2: collection, ratings, reviews, play records, playthroughs, tags, achievements and stats through the site's own API"
+description = "Manage your Infinite Backlog account from an AI assistant or from your terminal"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
-keywords = ["mcp", "model-context-protocol", "infinitebacklog", "playwright"]
+keywords = ["mcp", "model-context-protocol", "infinitebacklog", "cli"]
 classifiers = [
   "Development Status :: 4 - Beta",
   "License :: OSI Approved :: MIT License",
@@ -19,12 +19,11 @@ classifiers = [
 dependencies = [
   "mcp>=2.0.0",
   "pydantic>=2.7",
-  "playwright>=1.40.0",
   "keyring>=25",
 ]
 
 [project.scripts]
-infinitebacklog-mcp = "infinitebacklog_mcp.server:main"
+infinitebacklog-mcp = "infinitebacklog_mcp.mcp_server:main"
 ibl = "infinitebacklog_mcp.cli:main"
 
 [build-system]

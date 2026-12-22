@@ -1,17 +1,7 @@
-"""Constants, environment helpers, and stderr logging."""
+"""The site's own names and values: statuses, categories, stores and the words people use for them."""
 from __future__ import annotations
 
-import logging
-import os
-import sys
-from pathlib import Path
-
 IB_ORIGIN = "https://infinitebacklog.net"
-
-# IB v2.1.0 (Nov 2026): Vue 3 + Tailwind rewrite. The SPA talks to a same-origin JSON API
-# under /api with a Keycloak Bearer token. Tools read and write through that API.
-SITE_VERSION = "2.1.0"
-API_PREFIX = "/api"
 
 # IGDB game categories as used by /api/games/{id}/categories?category[]=N
 GAME_CATEGORIES = {
@@ -227,7 +217,6 @@ PLAYTHROUGH_TYPE_ALIASES = {
     "challenge run": "challengeRun",
     "challengerun": "challengeRun",
 }
-PLAYTHROUGH_PLAYTIME_TYPES = ("session", "playthrough")
 SESSION_STATUSES = ("start", "playing", "campaignCompleted", "completed", "shelved", "dropped")
 SESSION_STATUS_ALIASES = {
     "start": "start",
@@ -242,96 +231,3 @@ SESSION_STATUS_ALIASES = {
 }
 
 REVIEW_MIN_PUBLISH_CHARS = 800
-
-
-def env_bool(name: str, default: bool = True) -> bool:
-    raw = os.environ.get(name)
-    if raw is None:
-        return default
-    return raw.strip().lower() not in ("0", "false", "no", "off")
-
-
-def env_int(name: str, default: int) -> int:
-    raw = os.environ.get(name)
-    if raw is None or not str(raw).strip():
-        return default
-    try:
-        return int(raw)
-    except ValueError:
-        return default
-
-
-def default_headless() -> bool:
-    """IB v2 renders a blank page in headless Chromium, so the window is visible by default."""
-    return env_bool("IB_HEADLESS", False)
-
-
-def viewport() -> dict[str, int]:
-    width = env_int("IB_VIEWPORT_WIDTH", 1280)
-    height = env_int("IB_VIEWPORT_HEIGHT", 800)
-    return {
-        "width": max(320, min(width, 3840)),
-        "height": max(240, min(height, 2160)),
-    }
-
-
-def setup_logging() -> logging.Logger:
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
-        stream=sys.stderr,
-    )
-    return logging.getLogger("infinitebacklog-mcp")
-
-
-logger = setup_logging()
-
-
-def project_root() -> Path:
-    """Directory that holds pyproject.toml, or the process working directory."""
-    cwd = Path.cwd()
-    if (cwd / "pyproject.toml").is_file():
-        return cwd
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "pyproject.toml").is_file() and (parent / "src").is_dir():
-            return parent
-    return cwd
-
-
-def load_project_env(root: Path | None = None) -> None:
-    """Read KEY=VALUE lines from the project .env. Existing process values stay."""
-    path = (root or project_root()) / ".env"
-    if not path.is_file():
-        return
-    try:
-        lines = path.read_text(encoding="utf-8").splitlines()
-    except OSError:
-        logger.info("Could not read the project .env file")
-        return
-    for raw in lines:
-        line = raw.strip()
-        if not line or line.startswith("#"):
-            continue
-        if line.startswith("export "):
-            line = line[7:].strip()
-        if "=" not in line:
-            continue
-        key, value = line.split("=", 1)
-        key = key.strip()
-        if not key or key in os.environ:
-            continue
-        value = value.strip()
-        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
-            value = value[1:-1]
-        os.environ[key] = value
-
-
-def playwright_profile_dir(name: str = "ib-profile") -> Path:
-    """This server's private browser profile. Never the user's everyday profile."""
-    path = project_root() / ".playwright" / name
-    path.mkdir(parents=True, exist_ok=True)
-    return path
-
-
-load_project_env()

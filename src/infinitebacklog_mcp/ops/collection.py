@@ -119,8 +119,8 @@ DigitalService = Annotated[str | None, _text("Digital store: steam, gog, psn, xb
 State = Annotated[str | None, _text("new or used.")]
 Condition = Annotated[str | None, _text("cib, incomplete, loose or sealed.")]
 ConditionGame = Annotated[str | None, _text("Disc or cartridge: mint, good, acceptable, poor, missing or na.")]
-ConditionBox = Annotated[str | None, _text("Box: mint, good, acceptable, poor, missing or na.")]
-ConditionManual = Annotated[str | None, _text("Manual: mint, good, acceptable, poor, missing or na.")]
+ConditionBox = Annotated[str | None, _text("Box: same values as condition_game.")]
+ConditionManual = Annotated[str | None, _text("Manual: same values as condition_game.")]
 AcquisitionClear = Annotated[
     list[
         Literal[
@@ -165,7 +165,7 @@ def _date(value: str) -> tuple[str, str]:
 
 
 def new_row(game_id: int, platform_id: int, *, digital: bool, status: str = "unplayed") -> dict[str, Any]:
-    """The object the SPA posts when a game is first added (captured from v2.1.0)."""
+    """The object the site posts when a game is first added (captured from v2.1.0)."""
     return {
         "game_id": int(game_id),
         "status": status,
@@ -591,7 +591,7 @@ async def _purchase_place(client: IBClient, source: str) -> dict[str, Any]:
 
 
 def _addition_entry(game: dict[str, Any]) -> dict[str, Any]:
-    """The addition object the SPA pushes: DLC tracks completion, packs do not."""
+    """What the site stores for each addition: DLC tracks completion, packs do not."""
     tracked = game.get("category") in DLC_CATEGORIES
     return {"game_id": int(game["id"]), "completion": "notStarted" if tracked else None}
 
