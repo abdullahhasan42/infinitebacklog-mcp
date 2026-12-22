@@ -1,3 +1,1 @@
-__all__ = ["mcp", "main"]
-
-from .server import mcp, main
+"""Infinite Backlog from the terminal (ibl) and from AI assistants (an MCP server)."""

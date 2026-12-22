@@ -2,17 +2,14 @@
 from __future__ import annotations
 
 import re
-from typing import Any
-from urllib.parse import urlparse, urlunparse
+from urllib.parse import urlparse
 
-from .config import IB_ORIGIN, env_bool
 from .registry import OpError
 
 IB_HOSTS = frozenset({"infinitebacklog.net", "www.infinitebacklog.net"})
 SLUG_RE = re.compile(r"^[a-zA-Z0-9]+(?:-{1,2}[a-zA-Z0-9]+)*$")
 USERNAME_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 COLLECTION_ID_RE = re.compile(r"^\d+$")
-MAX_WAIT_MS = 30000
 
 
 class SecurityError(OpError, ValueError):
@@ -41,33 +38,6 @@ def is_ib_origin(url: str) -> bool:
     if parsed.port not in (None, 443):
         return False
     return _host_ok(parsed.hostname)
-
-
-def ib_url_from_path(path: str) -> str:
-    """Resolve a tool path to an https://infinitebacklog.net URL. Never pass through caller URLs."""
-    raw = (path or "").strip() or "/"
-    lowered = raw.lower()
-    if lowered.startswith(("javascript:", "file:", "data:", "vbscript:", "about:")):
-        raise SecurityError("off_origin", "Refusing non-https navigation.")
-    if lowered.startswith("http://") or lowered.startswith("https://"):
-        if not is_ib_origin(raw):
-            raise SecurityError("off_origin", "Refusing navigation off infinitebacklog.net.")
-        parsed = urlparse(raw)
-        rel = parsed.path or "/"
-        if parsed.query:
-            rel += "?" + parsed.query
-        raw = rel
-    elif raw.startswith("//") or "://" in raw:
-        raise SecurityError("off_origin", "Refusing navigation off infinitebacklog.net.")
-    if "\\" in raw or "\x00" in raw:
-        raise SecurityError("invalid_path", "Invalid navigation path.")
-    if not raw.startswith("/"):
-        raw = "/" + raw
-    parsed = urlparse(IB_ORIGIN + raw)
-    rebuilt = urlunparse(("https", "infinitebacklog.net", parsed.path or "/", "", parsed.query, ""))
-    if not is_ib_origin(rebuilt):
-        raise SecurityError("off_origin", "Refusing navigation off infinitebacklog.net.")
-    return rebuilt
 
 
 def sanitize_slug(slug: str) -> str:
@@ -108,7 +78,7 @@ def sanitize_collection_id(cid: str, *, allow_empty: bool = True) -> str:
 
 
 # Same-origin API calls the tools may make (IB v2.1.0). Paths are relative to /api, without
-# the query string. Anything else is refused before it reaches the page. Profile, settings,
+# the query string. Anything else is refused before it is sent. Profile, settings,
 # social, bulk-delete and admin endpoints are deliberately absent.
 _N = r"\d+"
 API_RULES: dict[str, tuple[str, ...]] = {
@@ -217,18 +187,3 @@ def check_api_call(method: str, path: str) -> tuple[str, str]:
             f"{verb} {parsed.path} is not on this server's allowlist.",
         )
     return verb, parsed.path + (f"?{parsed.query}" if parsed.query else "")
-
-
-def clamp_wait_ms(value: Any, default: int = 2000) -> int:
-    try:
-        parsed = int(value)
-    except (TypeError, ValueError):
-        parsed = default
-    return max(0, min(parsed, MAX_WAIT_MS))
-
-
-def chromium_launch_args() -> list[str]:
-    args = ["--disable-dev-shm-usage"]
-    if env_bool("IB_CHROMIUM_NO_SANDBOX", False):
-        args.append("--no-sandbox")
-    return args

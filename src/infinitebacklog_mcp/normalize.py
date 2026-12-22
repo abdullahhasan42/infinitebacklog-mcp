@@ -1,7 +1,6 @@
-"""Value parsers, aliases, and collection-row shaping."""
+"""Turn the words people use into the site's values, and its records into short ones."""
 from __future__ import annotations
 
-import json
 import re
 from typing import Any
 
@@ -24,23 +23,6 @@ from .config import (
     STATUS_ALIASES,
     STATUS_NAMES,
 )
-
-def _dumps(obj: Any, limit: int = 15000) -> str:
-    """JSON for a tool reply. Always valid JSON: oversized replies are compacted, then
-    wrapped as a truncated preview instead of being cut mid-structure."""
-    text = json.dumps(obj, ensure_ascii=False, indent=2)
-    if len(text) <= limit:
-        return text
-    compact = json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
-    if len(compact) <= limit:
-        return compact
-    hint = "The reply was too large. Narrow the request (smaller limit, max_per_set, or a single item)."
-    size = max(0, limit - 300)
-    while True:
-        out = json.dumps({"truncated": True, "hint": hint, "preview": compact[:size]}, ensure_ascii=False)
-        if len(out) <= limit or size == 0:
-            return out
-        size = max(0, size - (len(out) - limit) - 50)
 
 
 def _alias_key(value: str) -> str:
@@ -78,42 +60,6 @@ def normalize_completion(value: str) -> str | None:
     return COMPLETION_ALIASES.get(key) or COMPLETION_ALIASES.get(compact)
 
 
-def parse_score(value: str | float | int | None) -> float | None:
-    if value is None:
-        return None
-    if isinstance(value, (int, float)) and not isinstance(value, bool):
-        return float(value)
-    text = str(value).strip()
-    if not text:
-        return None
-    return float(text)
-
-
-def parse_progress_pct(value: str | float | int | None) -> int | None:
-    if value is None:
-        return None
-    text = str(value).strip()
-    if text == "":
-        return None
-    pct = int(round(float(text)))
-    return max(0, min(100, pct))
-
-
-def parse_clear_fields(value: str | list | None) -> list[str]:
-    if value is None:
-        return []
-    if isinstance(value, list):
-        return [str(x).strip() for x in value if str(x).strip()]
-    text = str(value).strip()
-    if not text:
-        return []
-    if text.startswith("["):
-        parsed = json.loads(text)
-        if isinstance(parsed, list):
-            return [str(x).strip() for x in parsed if str(x).strip()]
-    return [p.strip() for p in re.split(r"[,|]", text) if p.strip()]
-
-
 def normalize_acquisition(value: str) -> str | None:
     if not (value or "").strip():
         return None
@@ -149,17 +95,6 @@ def normalize_play_record_type(value: str) -> str | None:
     key = _alias_key(raw)
     compact = key.replace(" ", "")
     return PLAY_RECORD_TYPE_ALIASES.get(key) or PLAY_RECORD_TYPE_ALIASES.get(compact)
-
-
-def profile_scope(reason: str, detail: Any = None) -> dict[str, Any]:
-    out: dict[str, Any] = {
-        "error": "profile_scope",
-        "reason": reason,
-        "hint": "This would write the existing profile or a global category/tag library. Name the change in chat first.",
-    }
-    if detail is not None:
-        out["detail"] = detail
-    return out
 
 
 def slim_collection_row(

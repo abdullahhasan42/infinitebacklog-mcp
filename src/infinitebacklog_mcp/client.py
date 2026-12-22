@@ -60,7 +60,7 @@ class GameCopy:
 
 
 def build_path(path: str, params: Mapping[str, Any] | None = None) -> str:
-    """Append params; list values become key[]=a&key[]=b like the SPA's axios serializer."""
+    """Append params; list values become key[]=a&key[]=b the way the site does."""
     if not params:
         return path
     pairs: list[tuple[str, Any]] = []
@@ -390,7 +390,7 @@ class IBClient:
     # --- writes -------------------------------------------------------------
 
     async def save_copies(self, rows: list[dict]) -> Any:
-        """Create or update collection rows (a row with an id is an update), like the SPA."""
+        """Create or update collection rows (a row with an id is an update)."""
         return (await self.api("POST", "/user_collections/bulk", body=rows, action="save_copies")).data
 
     @contextlib.asynccontextmanager

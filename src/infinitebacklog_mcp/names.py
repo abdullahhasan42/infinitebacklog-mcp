@@ -1,12 +1,11 @@
 """Name matching for DLC, tags and list entries."""
 from __future__ import annotations
 
-import json
 import re
 
 
 def _normalize_name(name: str, parent_title: str = "") -> str:
-    s = (name or "").lower().replace("’", "'")
+    s = (name or "").lower().replace("\u2019", "'")
     s = s.replace("reticle", "reticule")
     s = re.sub(r"\s+", " ", s).strip()
     prefixes = [
@@ -41,16 +40,3 @@ def _names_match(query: str, candidate: str, parent_title: str = "") -> bool:
         return False
     shorter, longer = (qt, ct) if len(qt) <= len(ct) else (ct, qt)
     return shorter <= longer
-
-
-def _parse_names(names: str) -> list[str]:
-    raw = (names or "").strip()
-    if not raw:
-        return []
-    if raw.startswith("["):
-        parsed = json.loads(raw)
-        if isinstance(parsed, list):
-            return [str(x).strip() for x in parsed if str(x).strip()]
-    if "\n" in raw:
-        return [ln.strip().strip(",").strip() for ln in raw.splitlines() if ln.strip()]
-    return [raw]
