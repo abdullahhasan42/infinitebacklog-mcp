@@ -159,7 +159,7 @@ class ApiRuleTests(Case):
 
     async def test_rule_4_a_public_read_works_without_a_keyring(self):
         self.net.on("GET", "/games", [])
-        with patch.object(self.client.store, "_backend") as broken:
+        with patch.object(self.client.store, "backend") as broken:
             broken.get_password.side_effect = KeyringError("locked")
             await self.client.api("GET", "/games", auth="optional")
             await self.fails(self.client.api("GET", "/games"), "keyring_unavailable", "sign_in")
@@ -660,7 +660,7 @@ class SecretTests(Case):
         failures["client keyring full"] = signing_in(ring=full)
 
         broken = client_with("GET", "/games", [])
-        with patch.object(broken.store._backend, "get_password", side_effect=KeyringError(leak)), patch.object(
+        with patch.object(broken.store.backend, "get_password", side_effect=KeyringError(leak)), patch.object(
             full, "set_password", side_effect=KeyringError(leak)
         ):
             failures["keyring"] = broken.api("GET", "/games")

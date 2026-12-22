@@ -150,7 +150,7 @@ class IBClient:
     ) -> None:
         self.transport = transport if transport is not None else HttpsTransport()
         self.store = store if store is not None else SessionStore()
-        self._approver = approver
+        self.approver = approver
         self._sign_in_prompt = sign_in_prompt
         self._now = now
         self._platforms: list[dict] | None = None
@@ -325,8 +325,8 @@ class IBClient:
         if self._platforms is None:
             data = (await self.api("GET", "/startup", auth="none", action="read_platforms")).data
             if not isinstance(data, dict) or not isinstance(data.get("platforms"), list):
-                raise _unexpected_reply("read_platforms")
-            self._platforms = _rows(data["platforms"], "read_platforms")
+                raise unexpected_reply("read_platforms")
+            self._platforms = rows_of(data["platforms"], "read_platforms")
         return list(self._platforms)
 
     async def game(self, slug: str, *, full: bool = False) -> dict:
@@ -349,7 +349,7 @@ class IBClient:
             )
         game = result.data[0] if isinstance(result.data, list) else result.data
         if not isinstance(game, dict) or not str(game.get("id") or "").isdigit():
-            raise _unexpected_reply("find_game")
+            raise unexpected_reply("find_game")
         return game
 
     async def copies(self, game_id: int) -> list[dict]:
@@ -361,7 +361,7 @@ class IBClient:
             missing_ok=True,
             action="list_copies",
         )
-        return _rows(result.data, "list_copies")
+        return rows_of(result.data, "list_copies")
 
     async def game_copy(self, slug: str, collection_id: int | str | None = None, *, full: bool = False) -> GameCopy:
         safe = clean_slug(slug)
@@ -385,7 +385,7 @@ class IBClient:
             missing_ok=True,
             action="related_games",
         )
-        return _rows(result.data, "related_games")
+        return rows_of(result.data, "related_games")
 
     # --- writes -------------------------------------------------------------
 
@@ -417,14 +417,14 @@ class IBClient:
             lock.__exit__(None, None, None)
 
     async def approve(self, risk: Risk, title: str, preview: Mapping[str, Any]) -> None:
-        if self._approver is None:
+        if self.approver is None:
             raise OpError(
                 "approval_unavailable",
                 "This needs your approval, and there is no way to ask for it here, so nothing was changed.",
                 hint="Run it where you can be asked, and confirm it there.",
                 failure="input",
             )
-        await self._approver(ApprovalRequest(risk, title, preview))
+        await self.approver(ApprovalRequest(risk, title, preview))
 
 
 def _result(response: Response, verb: str, *, missing_ok: bool, action: str, token: str) -> ApiResult:
@@ -482,22 +482,22 @@ def _not_logged_in(details: Mapping[str, Any] | None = None) -> OpError:
                    hint="Run ibl login in a terminal.", failure="sign_in", details=details)
 
 
-def _unexpected_reply(action: str) -> OpError:
+def unexpected_reply(action: str) -> OpError:
     return OpError("unexpected_reply", "Infinite Backlog sent an answer that could not be understood.",
                    hint="Try again in a moment. Nothing was changed.", failure="api", details={"action": action})
 
 
-def _rows(data: Any, action: str) -> list[dict]:
+def rows_of(data: Any, action: str) -> list[dict]:
     if data is None:
         return []
     if not isinstance(data, list) or not all(isinstance(row, dict) for row in data):
-        raise _unexpected_reply(action)
+        raise unexpected_reply(action)
     return data
 
 
 def _user_from(data: Any) -> User:
     if not isinstance(data, dict) or not str(data.get("id") or "").isdigit() or not int(data["id"]):
-        raise _unexpected_reply("read_user")
+        raise unexpected_reply("read_user")
     settings = data.get("settings")
     preferences = settings.get("preferences") if isinstance(settings, dict) else None
     language = preferences.get("review_language") if isinstance(preferences, dict) else None

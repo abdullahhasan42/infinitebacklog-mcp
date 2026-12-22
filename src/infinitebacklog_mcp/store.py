@@ -46,7 +46,7 @@ class SessionStore:
     """A session split over several keyring entries, with a head entry that names the current set."""
 
     def __init__(self, backend: Any = None) -> None:
-        self._backend = keyring if backend is None else backend
+        self.backend = keyring if backend is None else backend
 
     def load(self) -> Session | None:
         with _keyring_errors():
@@ -80,9 +80,9 @@ class SessionStore:
         with _keyring_errors():
             try:
                 for n, piece in enumerate(pieces):
-                    self._backend.set_password(_piece(generation, n), USERNAME, piece)
+                    self.backend.set_password(_piece(generation, n), USERNAME, piece)
                 old = self._head()
-                self._backend.set_password(SERVICE, USERNAME, json.dumps(head))
+                self.backend.set_password(SERVICE, USERNAME, json.dumps(head))
             except Exception:
                 self._discard(generation, len(pieces))
                 raise
@@ -98,7 +98,7 @@ class SessionStore:
                     self._delete(_piece(head["generation"], n))
 
     def _get(self, service: str) -> str | None:
-        return self._backend.get_password(service, USERNAME)
+        return self.backend.get_password(service, USERNAME)
 
     def _head(self) -> dict[str, Any] | None:
         raw = self._get(SERVICE)
@@ -119,7 +119,7 @@ class SessionStore:
 
     def _delete(self, service: str) -> None:
         try:
-            self._backend.delete_password(service, USERNAME)
+            self.backend.delete_password(service, USERNAME)
         except keyring.errors.PasswordDeleteError:
             # The same error means "was not there" and "could not remove it".
             if self._get(service) is not None:
