@@ -1,0 +1,16 @@
+"""Every operation, one module per area. load() registers them all."""
+from __future__ import annotations
+
+from importlib import import_module
+
+MODULES = (
+    "catalog",
+    "collection",
+    "reviews",
+    "stats",
+)
+
+
+def load() -> None:
+    for name in MODULES:
+        import_module(f"{__name__}.{name}")
