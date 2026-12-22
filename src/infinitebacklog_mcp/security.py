@@ -6,6 +6,7 @@ from typing import Any
 from urllib.parse import urlparse, urlunparse
 
 from .config import IB_ORIGIN, env_bool
+from .registry import OpError
 
 IB_HOSTS = frozenset({"infinitebacklog.net", "www.infinitebacklog.net"})
 SLUG_RE = re.compile(r"^[a-zA-Z0-9]+(?:-{1,2}[a-zA-Z0-9]+)*$")
@@ -14,10 +15,11 @@ COLLECTION_ID_RE = re.compile(r"^\d+$")
 MAX_WAIT_MS = 30000
 
 
-class SecurityError(ValueError):
+class SecurityError(OpError, ValueError):
+    """An argument or address this program refuses to use."""
+
     def __init__(self, code: str, message: str) -> None:
-        self.code = code
-        super().__init__(message)
+        super().__init__(code, message, failure="input")
 
 
 def _host_ok(hostname: str | None) -> bool:
