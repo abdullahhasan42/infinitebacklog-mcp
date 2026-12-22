@@ -194,7 +194,7 @@ class StoreTests(unittest.TestCase):
     def test_the_default_backend_is_the_keyring_module(self):
         import keyring
 
-        self.assertIs(SessionStore()._backend, keyring)
+        self.assertIs(SessionStore().backend, keyring)
 
     def test_tokens_never_show_in_repr(self):
         shown = repr(session("q", user_id=1))
