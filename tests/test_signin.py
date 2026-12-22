@@ -5,9 +5,11 @@ import os
 import sys
 import time
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from fakes import MemoryKeyring, use_temp_config
+from infinitebacklog_mcp import signin
 from infinitebacklog_mcp.auth import Tokens
 from infinitebacklog_mcp.registry import OpError
 from infinitebacklog_mcp.signin import SignInWindow
@@ -62,8 +64,11 @@ class SignInTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.now, 3)
         command, options = self.started[0]
         self.assertEqual(command, [sys.executable, "-m", "infinitebacklog_mcp.cli", "login", "--window"])
-        self.assertEqual(set(options), {"creationflags", "close_fds"})
+        self.assertEqual(set(options), {"creationflags", "close_fds", "env"})
         self.assertTrue(options["close_fds"])
+        # The package folder comes first, so the window starts even when nothing is installed.
+        source = str(Path(signin.__file__).resolve().parents[1])
+        self.assertTrue(options["env"]["PYTHONPATH"].startswith(source))
 
     async def test_a_closed_window_pauses_for_two_minutes(self):
         self.on_sleep = lambda: setattr(self.process, "code", 0)
