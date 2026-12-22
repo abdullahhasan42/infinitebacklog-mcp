@@ -7,6 +7,12 @@ MODULES = (
     "catalog",
     "collection",
     "reviews",
+    "play_records",
+    "playthroughs",
+    "tags",
+    "wishlist",
+    "lists",
+    "playtimes",
     "stats",
 )
 
