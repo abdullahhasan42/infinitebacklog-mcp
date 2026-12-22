@@ -1,8 +1,8 @@
 # Infinite Backlog v2.1.0 API notes
 
-Mapped on 2026-11-11 from the site's own bundle and live calls on a test account. Paths are relative to `https://infinitebacklog.net/api`. Every call except `/startup` and public game data needs `Authorization: Bearer <keycloak token>`; the SPA mints it through `keycloak-js` (`/auth/realms/ib`, client `web-application`) and refreshes it before each call. Cookies alone return 401.
+Mapped on 2026-11-11 from the site's own bundle and live calls on a test account. Paths are relative to `https://infinitebacklog.net/api`. Every call except `/startup` and public game data needs `Authorization: Bearer <access token>`. The token comes from the site's Keycloak service (`/auth/realms/ib`, client `web-application`). Cookies alone return 401.
 
-The server's allowlist lives in `src/infinitebacklog_mcp/security.py` (`API_RULES`). The server can also sign in without a browser; see [Sign-in (HTTP mode)](#sign-in-http-mode).
+Only the calls listed in `API_RULES` in `src/infinitebacklog_mcp/security.py` are ever sent. [Sign-in](#sign-in) describes how the token is obtained and kept.
 
 ## Identity and reference data
 
@@ -26,7 +26,7 @@ The server's allowlist lives in `src/infinitebacklog_mcp/security.py` (`API_RULE
 
 A copy is a `user_collections` row. Create and update go through the same call:
 
-`POST /user_collections/bulk` with an array. A row without `id` is created; a row with `id` is updated. The SPA sends the full row it got from `GET`, with the edited fields changed.
+`POST /user_collections/bulk` with an array. A row without `id` is created; a row with `id` is updated. The site sends the full row it got from `GET`, with the edited fields changed.
 
 New row (what the add dialog sends):
 
@@ -169,14 +169,19 @@ The site only enables this when the copy's completion is Beaten or Completed. Th
 | `GET /users/{id}/statistics/profile`, `/statistics/rating` | Profile summary, rating spread. |
 | `GET /users/{id}/user_collection_statistic?year=&month=` | Yearly or monthly recap. |
 
-## Sign-in (HTTP mode)
+## Sign-in
 
-HTTP mode signs in without a browser, through the same Keycloak login the site uses. Realm: `https://infinitebacklog.net/auth/realms/ib`. Client: `web-application`. Nothing is written to disk. The password and tokens stay in memory.
+`auth.py` goes through the same Keycloak login as the website. Realm: `https://infinitebacklog.net/auth/realms/ib`. Client: `web-application`.
 
-1. `GET {realm}/protocol/openid-connect/auth` with `client_id=web-application`, `response_type=code`, `response_mode=query`, `scope=openid`, `redirect_uri=https://infinitebacklog.net/`, a random `state` and `nonce`, `code_challenge` (the S256 hash of a random `code_verifier`) and `code_challenge_method=S256`. The response is the login page.
-2. `POST` the form's action URL with `username`, `password` and `credentialId` (empty). The `kc-form-login` form action must stay under `/auth/realms/ib/login-actions/`. A wrong login doesn't redirect; the page shows an error message instead.
-3. The redirect to `https://infinitebacklog.net/` carries `code` and `state` in its query string. Check that `state` matches the one you sent.
+1. `GET {realm}/protocol/openid-connect/auth` with `client_id=web-application`, `response_type=code`, `response_mode=query`, `scope=openid offline_access`, `redirect_uri=https://infinitebacklog.net/`, a random `state` and `nonce`, `code_challenge` (the S256 hash of a random `code_verifier`) and `code_challenge_method=S256`. The response is the login page.
+2. `POST` the form's action URL with `username`, `password` and an empty `credentialId`. The action of the `kc-form-login` form must stay under `/auth/realms/ib/login-actions/`. A wrong login does not redirect; the page shows an error message instead. The password is sent once and never tried again.
+3. The redirect to `https://infinitebacklog.net/` carries `code` and `state` in its query string. `state` must match the one you sent.
 4. `POST {realm}/protocol/openid-connect/token` with `grant_type=authorization_code`, `client_id`, `code`, `redirect_uri` and `code_verifier`. The response has `access_token`, `refresh_token` and `expires_in`.
-5. Before the access token expires, `POST` the same token URL with `grant_type=refresh_token`, `client_id` and `refresh_token`. Send API calls with `Authorization: Bearer <access_token>`.
+5. When the access token runs out, `POST` the same address with `grant_type=refresh_token`, `client_id` and `refresh_token`. The answer can contain a new refresh token, which replaces the old one.
+6. To sign out, `POST {realm}/protocol/openid-connect/logout` with `client_id` and `refresh_token`.
 
-If the login page is not the plain form, or Keycloak asks for a captcha or 2FA, the sign-in stops with `browser_sign_in_required`. The device code grant is disabled for this client, so it can't be used for sign-in.
+The scope `offline_access` is what keeps you signed in between restarts: the refresh token belongs to the account and not to a browser session.
+
+Both tokens are saved in the system keyring under the service `infinitebacklog-mcp`. A Windows keyring entry holds about 1,280 characters and the tokens are longer, so `store.py` splits them over several entries. A file lock in `~/.config/infinitebacklog` lets only one process renew at a time. The password is not saved.
+
+If the login page is not the plain form, or Keycloak asks for a captcha or a second step, the sign-in stops with `sign_in_step_required`. The device code grant is disabled for this client.
