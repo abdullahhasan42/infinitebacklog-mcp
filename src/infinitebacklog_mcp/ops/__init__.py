@@ -4,6 +4,7 @@ from __future__ import annotations
 from importlib import import_module
 
 MODULES = (
+    "session",
     "catalog",
     "collection",
     "reviews",
@@ -14,6 +15,7 @@ MODULES = (
     "lists",
     "playtimes",
     "stats",
+    "delete",
 )
 
 

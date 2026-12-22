@@ -11,10 +11,10 @@ from ..client import GameCopy, IBClient
 from ..normalize import slim_collection_row, slim_game
 from ..registry import OpError
 
-Slug = Annotated[str, Field(description="Game slug from search_games, or the game's URL.")]
-CollectionId = Annotated[int | None, Field(description="Which copy. Needed only when you own several.")]
+Slug = Annotated[str, Field(description="Slug from search_games, or the game URL.")]
+CollectionId = Annotated[int | None, Field(description="Needed if you own several copies.")]
 Limit = Annotated[int, Field(description="How many to return.", ge=1, le=100)]
-Offset = Annotated[int, Field(description="How many to skip; use next_offset from the last reply.", ge=0)]
+Offset = Annotated[int, Field(description="How many to skip: next_offset from the last reply.", ge=0)]
 Detail = Annotated[Literal["concise", "full"], Field(description="full adds every stored field.")]
 
 # What a copy shows by default. detail="full" returns the whole row.
