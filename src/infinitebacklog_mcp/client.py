@@ -109,6 +109,10 @@ def user_id_from_search(username: str, rows: Any) -> int:
     return 0
 
 
+# What tells two copies of one game apart.
+_CHOICE = ("id", "platform", "format", "status_name", "completion_name", "notes")
+
+
 def pick_row(rows: list[dict], collection_id: int | str | None = None) -> dict:
     """The wanted copy. One copy is picked automatically; several need collection_id."""
     # str() first, so that the number 0 is looked up and does not read as "not given".
@@ -122,7 +126,7 @@ def pick_row(rows: list[dict], collection_id: int | str | None = None) -> dict:
             f"You have no copy of this game with collection_id {cid}.",
             hint="Use the collection_id of one of the copies listed.",
             failure="not_found",
-            details={"collection_id": cid, "copies": [slim_collection_row(r) for r in rows]},
+            details={"collection_id": cid},
         )
     if len(rows) == 1:
         return rows[0]
@@ -134,7 +138,6 @@ def pick_row(rows: list[dict], collection_id: int | str | None = None) -> dict:
         "This game has more than one copy.",
         hint="Pass collection_id.",
         failure="input",
-        details={"copies": [slim_collection_row(r) for r in rows]},
     )
 
 
@@ -369,12 +372,25 @@ class IBClient:
         game = await self.game(safe, full=full)
         game_id = int(game["id"])
         copies = await self.copies(game_id)
-        try:
-            chosen = pick_row(copies, collection_id)
-        except OpError as error:
-            error.details["slug"] = safe
-            raise
+        chosen = await self.pick_copy(copies, collection_id, safe)
         return GameCopy(user, safe, game, game_id, copies, chosen)
+
+    async def pick_copy(self, copies: list[dict], collection_id: int | str | None, slug: str) -> dict:
+        """pick_row, with an error that names the platform of each copy, so one can be chosen from it."""
+        try:
+            return pick_row(copies, collection_id)
+        except OpError as error:
+            error.details["slug"] = slug
+            if copies:
+                try:
+                    names = {p.get("id"): p.get("name") for p in await self.platforms()}
+                except OpError:
+                    names = {}  # the ids are still enough to choose with
+                error.details["copies"] = [
+                    {k: v for k, v in (slim_collection_row(row, names) or {}).items() if k in _CHOICE and v}
+                    for row in copies
+                ]
+            raise
 
     async def related_games(self, game_id: int) -> list[dict]:
         result = await self.api(

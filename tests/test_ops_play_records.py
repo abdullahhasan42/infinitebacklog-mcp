@@ -319,6 +319,7 @@ class LinkTests(Case):
         for action, copies, extra, code in cases:
             with self.subTest(code=code, action=action):
                 self.fresh(copies=copies)
+                self.net.on("GET", "/startup", {"platforms": []})
                 with self.assertRaises(OpError) as caught:
                     await self.link(action, **extra)
                 self.assertEqual((caught.exception.code, self.writes()), (code, []))

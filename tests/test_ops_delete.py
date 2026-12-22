@@ -75,7 +75,7 @@ COPY_LOOKUPS = [("GET", SLUG), ("GET", COPIES)]
 LOOKUPS = {
     "copy": [*COPY_LOOKUPS, ("GET", "/startup"), ("GET", PTS), ("GET", RECORDS)],
     "content": [*COPY_LOOKUPS, ("GET", "/startup")],
-    "rating": [("GET", SLUG), ("GET", "/ratings")],
+    "rating": [("GET", SLUG), ("GET", "/ratings"), ("GET", REVIEW_PATH)],
     "review": [("GET", SLUG), ("GET", REVIEW_PATH)],
     "play_record_row": [*COPY_LOOKUPS, ("GET", RECORDS)],
     "play_record_category": [*COPY_LOOKUPS, ("GET", RECORDS)],
@@ -105,8 +105,11 @@ class Case(unittest.IsolatedAsyncioTestCase):
         self.folder = use_temp_config(self)
         self.fresh()
 
-    def fresh(self, **stored):
-        """A site that holds one of everything. stored replaces what a lookup answers."""
+    def fresh(self, kind=None, **stored):
+        """A site that holds one of everything. stored replaces what a lookup answers.
+        A rating can only go when no review uses it."""
+        if kind == "rating":
+            stored[REVIEW_PATH] = None
         self.net = FakeTransport()
         self.client = signed_in_client(self.net)
         self.asked = []
@@ -165,7 +168,7 @@ class EveryKindTests(Case):
     async def test_the_item_is_read_twice_then_removed(self):
         for kind in ARGS:
             with self.subTest(kind):
-                self.fresh()
+                self.fresh(kind)
                 reply = await self.delete(kind)
                 again = [c for c in LOOKUPS[kind] if c != ("GET", "/startup")]
                 self.assertEqual(self.sent(), [*LOOKUPS[kind], *again, REMOVALS[kind]])
@@ -176,7 +179,7 @@ class EveryKindTests(Case):
     async def test_the_same_call_gives_the_same_question(self):
         for kind in ARGS:
             with self.subTest(kind):
-                self.fresh()
+                self.fresh(kind)
                 self.client.approver = self.refuse
                 for _ in range(2):
                     with patch.object(self.client, "approve", wraps=self.client.approve) as approve:
@@ -187,7 +190,7 @@ class EveryKindTests(Case):
     async def test_a_refusal_writes_nothing(self):
         for kind in ARGS:
             with self.subTest(kind):
-                self.fresh()
+                self.fresh(kind)
                 self.client.approver = self.refuse
                 self.assertEqual((await self.refused(kind)).code, "not_approved")
                 self.assertEqual((self.writes(), self.files()), ([], []))
@@ -196,7 +199,7 @@ class EveryKindTests(Case):
         for kind, lookups in LOOKUPS.items():
             for _, path in lookups:
                 with self.subTest(kind=kind, path=path):
-                    self.fresh()
+                    self.fresh(kind)
                     self.answer("GET", path, {"error": "down"}, status=500)
                     self.assertEqual((await self.refused(kind)).code, "api_error")
                     self.assertEqual((self.writes(), self.asked, self.files()), ([], [], []))
@@ -204,10 +207,15 @@ class EveryKindTests(Case):
     async def test_every_removal_holds_the_write_lock(self):
         for kind, (method, path) in REMOVALS.items():
             with self.subTest(kind):
-                self.fresh()
+                self.fresh(kind)
                 self.answer(method, path, lambda call: self.assert_locked() or call.body)
                 await self.delete(kind)
                 self.assertEqual(len(self.writes()), 1)
+
+    async def test_a_rating_with_a_review_is_left_alone(self):
+        error = await self.refused("rating")
+        self.assertEqual((error.code, error.hint), ("review_attached", "Delete the review first, then the rating."))
+        self.assertEqual((self.writes(), self.asked, self.files()), ([], [], []))
 
     async def test_backups_off(self):
         save_settings(Settings(backups=False))
@@ -248,7 +256,7 @@ class EveryKindTests(Case):
         }
         for kind, (path, reply) in changes.items():
             with self.subTest(kind):
-                self.fresh()
+                self.fresh(kind)
 
                 async def change(request, path=path, reply=reply):
                     self.answer("GET", path, reply)
@@ -338,7 +346,7 @@ class ArgumentTests(Case):
 class RestoreTests(Case):
     async def round_trip(self, kind, *, routes, **stored):
         """Delete, then restore against a site without the item. Returns the backup data and both replies."""
-        self.fresh(**stored)
+        self.fresh(kind, **stored)
         deleted = await self.delete(kind)
         found_kind, data = self.stored(deleted)
         self.assertEqual(found_kind, kind)

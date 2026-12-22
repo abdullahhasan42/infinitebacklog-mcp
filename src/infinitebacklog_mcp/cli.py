@@ -29,6 +29,9 @@ from .registry import ApprovalRequest, OpError, Operation, Param
 from .render import render
 from .store import SERVICE, FileLock, config_dir
 
+if sys.platform == "win32":
+    import msvcrt
+
 PROG = "ibl"
 EXIT_CODES = {"api": 1, "input": 2, "not_found": 3, "sign_in": 4, "network": 5}
 INTERRUPTED = 130
@@ -141,7 +144,17 @@ def _ask(prompt: str) -> str:
 
 
 def _has_terminal() -> bool:
-    return sys.stdin is not None and sys.stdin.isatty()
+    if sys.stdin is None or not sys.stdin.isatty():
+        return False
+    if sys.platform != "win32":
+        return True
+    # Windows also calls NUL a terminal, and nobody can answer a question there.
+    try:
+        handle = msvcrt.get_osfhandle(sys.stdin.fileno())
+    except (OSError, ValueError):
+        return True
+    mode = ctypes.c_ulong()
+    return bool(ctypes.windll.kernel32.GetConsoleMode(ctypes.c_void_p(handle), ctypes.byref(mode)))
 
 
 def _overview(operations: list[Operation]) -> str:
@@ -161,9 +174,15 @@ def _overview(operations: list[Operation]) -> str:
 
 
 class _Parser(argparse.ArgumentParser):
+    without_flag: tuple[str, ...] = ()
+    typed: tuple[str, ...] = ()
+
     def error(self, message: str) -> typing.NoReturn:
-        raise OpError("invalid_input", f"{self.prog}: {message}",
-                      hint=f"Run {self.prog} --help to see the arguments.", failure="input")
+        hint = f"Run {self.prog} --help to see the arguments."
+        flags = {argument.partition("=")[0] for argument in self.typed}
+        if wrong := [name for name in self.without_flag if f"--{name}" in flags]:
+            hint = f"Type the value of {' and '.join(wrong)} without a flag. {hint}"
+        raise OpError("invalid_input", f"{self.prog}: {message}", hint=hint, failure="input")
 
 
 def _parser(command: str, description: str) -> _Parser:
@@ -224,6 +243,7 @@ def _operation_parser(operation: Operation, operations: Iterable[Operation] | No
             if "choices" in options:
                 text += f" One of: {', '.join(map(str, options['choices']))}."
             parser.add_argument(param.name, default=_UNSET, metavar=flag, help=text, **options)
+            parser.without_flag += (flag,)
             continue
         if options.get("action") == "append":
             text += " Repeat for more than one."
@@ -264,7 +284,9 @@ def _run_operation(
     operation: Operation, argv: list[str], client: IBClient | None,
     operations: Iterable[Operation] | None,
 ) -> int:
-    parsed = vars(_operation_parser(operation, operations).parse_args(argv))
+    parser = _operation_parser(operation, operations)
+    parser.typed = tuple(argv)
+    parsed = vars(parser.parse_args(argv))
     arguments = {p.name: parsed[p.name] for p in operation.params if parsed.get(p.name, _UNSET) is not _UNSET}
     # An empty list cannot be typed, so one empty value stands for it.
     arguments = {k: [] if v == [""] else v for k, v in arguments.items()}
