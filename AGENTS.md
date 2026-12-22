@@ -1,79 +1,62 @@
-# Infinite Backlog MCP: notes for assistants
+# Notes for assistants
 
-This is for assistants calling the `infinitebacklog` tools. People installing the server should read [README.md](README.md). Never commit cookies, tokens, API keys or `.env`.
+This is for assistants that call the `infinitebacklog` tools or run `ibl`. People installing the project should read [README.md](README.md). Never commit tokens, passwords, API keys or `.env`.
 
-## How the server works
+## How it works
 
-- It is API-only. Every tool calls Infinite Backlog's JSON API. There are no page-reading or page-clicking tools.
-- A browser is optional. In a browser mode it is only the place where the person signs in and the short-lived token comes from. HTTP mode has no browser.
-- **Sign-in mode belongs to the user.** Nothing signs in or opens until they pick a mode. If a tool returns `browser_choice_required`, show the user the `choices` (labels as given) and call `choose_browser` with the id they pick. Never pick for them, and never pick `attach` unless they asked for it: it works inside their real browser profile.
-- Launched browsers use a private profile under `.playwright/`; the user's everyday profile isn't read.
-- Built for site v2.1.0. API shapes are in [docs/api-v2.md](docs/api-v2.md).
-- Only allowlisted endpoints can be called (`security.API_RULES`). Profile, settings, feed, friends and bulk-delete endpoints are not on it.
-- In a browser mode the window is visible by default. The site renders blank headless, so don't pass `headless=true`.
-- Tool calls run one at a time behind a lock.
+- `src/infinitebacklog_mcp/ops/` holds every operation once. `registry.py` turns each into an MCP tool and an `ibl` command with the same arguments and the same reply.
+- Everything goes through the site's JSON API. There is no browser and no page reading. If no tool covers a task, say so.
+- Only the addresses in `security.API_RULES` can be called. Profile, settings, feed and friends are not among them.
+- API shapes are in [docs/api-v2.md](docs/api-v2.md).
 
-## Sign-in modes
+## Sign-in
 
-- **Browser modes:** a browser window opens. The person signs in there by hand, or the server fills in `IB_USERNAME` / `IB_PASSWORD` from `.env`. `open_site` and `current_url` work.
-- **HTTP mode** (`http`): no browser. The server signs in with `IB_USERNAME` / `IB_PASSWORD` from `.env` over HTTPS. `open_site` returns `not_in_http_mode`, and `current_url` reports `mode=http (no browser)`.
-- If HTTP mode hits a captcha or second factor, it stops with `browser_sign_in_required`. Tell the person, and ask them to switch to a browser mode and sign in by hand.
-
-## Sign in
-
-- If any tool returns `not_logged_in`: call `login` (uses `IB_USERNAME` / `IB_PASSWORD` from `.env`). In a browser mode, you can also call `open_site` and let the person sign in in the window. In HTTP mode, `open_site` is not available: check the `.env` values or ask the person to switch modes.
-- If a captcha or second factor appears in a browser mode, stop and ask the person to finish in the window.
-- If HTTP mode returns `browser_sign_in_required`, stop and ask the person to switch to a browser mode.
-- Never ask anyone to copy, export or paste cookies or tokens.
+- `not_logged_in`: ask the person to run `ibl login` in a terminal.
+- `login_pending`: a sign-in window is open on their screen. Ask them to sign in there, then call the tool again.
+- Never ask for a password, a code or a token in chat, and never run `ibl login --from-env` unless they asked for it.
 
 ## Picking a tool
 
 | Goal | Tool |
 | --- | --- |
-| List or change the sign-in mode (user's pick only) | `choose_browser` |
-| Open a page or show the current URL (browser modes only) | `open_site`, `current_url` |
-| End the session (closes this server's window, or forgets the HTTP sign-in) | `close_browser` |
-| Remove one copy from the collection (`confirm=true`) | `delete_game_copy` |
-| Find a game, get its slug | `search_games` |
-| Game info, community stats | `get_game`, `get_game_stats` |
-| DLC / packs / editions of a game | `list_related_content` |
+| Find a game and its slug | `search_games` |
+| Facts about a game, community stats, DLC and editions | `get_game` with `include` |
 | Achievements and trophies | `list_achievements` |
-| My collection | `list_collection` |
-| Everything about my copies of one game | `list_collection_game_options` |
-| Add a game / another platform copy | `add_game_to_collection`, `add_game_platform_copy` |
-| Status, completion, progress bar, notes, playtime, finish date | `set_game_progress` |
-| Platform, ownership, digital/physical, region, edition, lending | `set_game_details` |
-| Purchase info and condition | `set_game_acquisition` |
-| Attach / detach DLC and packs | `list_collection_content_menus`, `add_game_content`, `remove_game_content` |
-| Rating and sub-ratings | `set_game_rating` |
-| Review | `add_game_review`, `delete_game_review` |
-| Play records (key/values, checklists, progress, tables, notes) | `list_play_records`, `set_play_record_category`, `set_play_record`, `remove_play_record` |
-| Copy or share play records between copies of one game | `copy_play_records`, `share_play_records` |
-| Playthroughs and play sessions | `list_playthroughs`, `set_playthrough`, `remove_playthrough`, `add_play_session`, `remove_play_session`, `get_play_journal` |
-| Custom tags | `list_custom_tags`, `set_game_tags`, `delete_custom_tag` |
-| Wishlist | `list_wishlist`, `add_to_wishlist`, `remove_from_wishlist` |
-| Custom lists | `list_my_lists`, `get_list`, `create_list`, `update_list`, `delete_list` |
-| Playtime contributions (time to beat, time to complete) | `list_playtime_contributions`, `submit_playtime` |
-| Profile and yearly stats | `get_user_stats` |
+| The whole collection, or part of it | `list_collection` |
+| Everything about the copies of one game | `get_copies` |
+| Add a game, or another platform | `add_copy` |
+| Status, completion, progress, playtime, notes, finish date | `set_game_progress` |
+| Platform, ownership, region, edition, lending | `set_game_details` |
+| Where a copy came from, its price and condition | `set_game_acquisition` |
+| Attach DLC and packs | `get_copies` with `include=content`, then `add_copy_content` |
+| Rating, review | `set_rating`, `save_review` |
+| Notes and checklists on a copy | `list_play_records`, `set_play_record_category`, `set_play_record` |
+| The same play records on two copies | `link_play_records` |
+| Playthroughs and sessions | `list_playthroughs`, `save_playthrough`, `log_session`, `get_play_journal` |
+| Tags | `list_tags`, `set_tags` |
+| Wishlist | `list_wishlist`, `save_wishlist_item` |
+| Custom lists | `get_lists`, `save_list` |
+| Public playtime figures | `list_playtime_contributions`, `submit_playtime` |
+| Yearly and profile stats | `get_user_stats` |
+| Delete anything | `delete_item` |
 
-There is no tool for reading or clicking through a web page. If no tool covers the task, say so to the person.
+## How the data fits together
 
-## Data model
-
-- **Slugs** come from `search_games`. Same-name games get suffixes: Hades (1995) is `hades`, Hades (2020) is `hades--1`.
-- **Copies.** A game can be owned on several platforms; each copy has its own `collection_id`. Progress, details, acquisition, DLC, tags, play records and playthroughs are per copy. When a game has more than one copy, tools answer `collection_id_required` with the list; ask which one or pick from context.
-- **Ratings and reviews** are per game, not per copy.
-- **DLC and packs** are `additions` on the parent copy. They are not separate collection rows, so never add a DLC with `add_game_to_collection`. Search `list_related_content` (all groups) before saying something doesn't exist; skins and cosmetic items are usually packs.
-- **Editions** are set on a copy with `set_game_details edition_slug=...`; don't add an edition as its own game.
-- **Prices** are passed as normal amounts (9.99); the server converts to IB's minor units.
-- **Achievements** come from linked store accounts and are read-only here. To track them by hand, make a `checkbox` play records category.
-- **Custom tags** need an IB supporter account to create. `feature_locked` means the account can't; report it, don't retry.
+- Games that share a title get a suffix: Hades from 1995 is `hades`, Hades from 2020 is `hades--1`.
+- Progress, details, purchase, DLC, tags, play records and playthroughs belong to one copy. With several copies, a tool answers `collection_id_required` and lists them. Pick from context, or ask.
+- A rating and a review belong to the game.
+- DLC and packs are attached to the parent copy. Never add them with `add_copy`. Skins and cosmetic items are usually packs, so look through all related content before you say something does not exist.
+- An edition is a detail of a copy (`set_game_details` with `edition_slug`), not a game of its own.
+- Prices are normal amounts, such as 9.99.
+- Achievements come from linked store accounts and are read-only. To track some by hand, make a `checkbox` play records category.
+- `feature_locked` means the account cannot do this, usually because it needs supporter status. Say so and do not retry.
 
 ## Rules
 
-- Change only what was asked. Don't touch status, platform, ownership or acquisition as a side effect.
-- Anything that deletes (copies, DLC, reviews, play records categories, playthroughs, sessions, tags, wishlist entries, lists) needs `confirm=true`. Only pass it when the person asked for that deletion. A published review also needs `published=true`.
-- Don't publish a review unless the person says to publish; drafts are the default.
-- Never publish a list or submit playtimes unless the person explicitly asked. Both are public, and playtimes can't be deleted.
-- Never post to the feed, change profile or settings, or touch other users' content.
-- Be gentle with request volume; batch reads where a tool already returns everything.
+- Change only what was asked. What you leave out keeps its value, so do not fill in fields to be safe.
+- Reviews and lists stay drafts unless the person says to publish.
+- Deletes, publishing and playtimes ask the person first. If a tool returns `approval_needed`, show them the preview and pass `confirm` only after they agree. `not_approved` means no: do not try again.
+- With `ibl`, use `--yes` only when the person has agreed to that exact change. Do not change `ibl settings` for them.
+- After a delete, tell them the restore command from the reply.
+- Playtimes are public and cannot be deleted. Never submit one unasked.
+- Replies are short. Ask for `detail=full` only when you need a field that is missing, and use `next_offset` for the next page.

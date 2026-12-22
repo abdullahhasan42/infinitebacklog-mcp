@@ -2,243 +2,165 @@
 
 <h1 align="center">Infinite Backlog MCP</h1>
 
-<p align="center">An <a href="https://modelcontextprotocol.io/">MCP</a> server that lets an AI assistant manage your <a href="https://infinitebacklog.net/">Infinite Backlog</a> account.</p>
+<p align="center">Manage your <a href="https://infinitebacklog.net/">Infinite Backlog</a> account from an AI assistant or from your terminal.</p>
 <p align="center">
   <img src="https://img.shields.io/badge/python-3.11%2B-blue.svg" alt="Python 3.11+" />
   <img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT" />
   <img src="https://img.shields.io/badge/protocol-MCP-555555.svg" alt="MCP" />
-   <a href="https://mcpservers.org/servers/abdullahhasan42/infinitebacklog-mcp"><img src="https://mcpservers.org/badge.svg" alt="Listed on mcpservers.org"></a>
+  <a href="https://mcpservers.org/servers/abdullahhasan42/infinitebacklog-mcp"><img src="https://mcpservers.org/badge.svg" alt="Listed on mcpservers.org"></a>
 </p>
 
-## Goals
+You get two programs from one install: `ibl`, a command for your terminal, and `infinitebacklog-mcp`, an [MCP](https://modelcontextprotocol.io/) server for assistants such as Claude. They do the same things and share one sign-in. No browser is involved, and you type your password once.
 
-- Let your assistant read and update your Infinite Backlog collection without you clicking through the site.
-- Use the same calls the website makes, so the results match what you see in your account.
-- Stay safe by default: nothing deletes, publishes or posts unless you ask for it.
+This is an unofficial project for personal use, not affiliated with Infinite Backlog. It uses the site's private API, which can change without notice. It was built against version 2.1.0 of the site. Check the site's terms before you use it heavily.
 
-Built for Infinite Backlog **v2.1.0**. This is an unofficial project, not affiliated with Infinite Backlog. It uses the site's private API, which can change without notice. Check Infinite Backlog's terms before heavy use.
+## Install
 
-## What it can do
+You need Python 3.11 or newer and [uv](https://docs.astral.sh/uv/).
 
-- **Catalog:** search games, game info, community stats, DLC and editions, achievements and trophies.
-- **Collection:** add games and platform copies, set status, progress, playtime, notes, details and acquisition.
-- **Ratings and reviews:** overall and sub-ratings, reviews saved as drafts or published.
-- **Play records:** your own notes and checklists per copy (key/values, checklists, progress bars, tables, text).
-- **Playthroughs and sessions:** log playthroughs and play sessions, read your play journal.
-- **Tags:** custom tags on your copies.
-- **Wishlist and lists:** manage your wishlist and your custom lists.
-- **Playtime:** submit time to beat and time to complete, and read what you submitted.
-- **Stats:** your collection, activity and yearly stats.
+```bash
+uv tool install git+https://github.com/abdullahhasan42/infinitebacklog-mcp
+```
 
-## What it can't do
+`pipx install` with the same address works too. Then check the setup:
 
-- Read or click through web pages. Every tool uses the site's API.
-- Change your profile, settings, widgets, friends or feed.
-- Post to the community feed.
-- Publish a list or submit playtimes unless you ask for it.
-- Sign in past a captcha or second factor. You finish those by hand (browser mode) or switch modes.
-- Call any API endpoint that isn't on its allowlist, or open any site other than infinitebacklog.net.
+```bash
+ibl doctor
+```
 
-## Installation
+## Sign in
 
-1. Install Python 3.11 or newer.
-2. Set up the server:
+```bash
+ibl login
+```
 
-   ```bash
-   cd infinitebacklog-mcp
-   python -m venv .venv
-   .venv\Scripts\activate
-   pip install -e .
-   python -m playwright install chromium   # only for the bundled browser option
-   ```
+Type your username or email and your password. The password goes to infinitebacklog.net over HTTPS and is not saved. What is saved is the token the site gives back, in your system's keyring (Credential Manager on Windows). It is renewed by itself, so you stay signed in between restarts.
 
-3. Copy `.env.example` to `.env` and fill in `IB_USERNAME` (username or email) and `IB_PASSWORD`. The `login` tool uses them. HTTP mode needs them. In a browser mode you can sign in by hand instead. Never commit `.env`.
-4. Add the server to your MCP client:
+The first time, `ibl login` also asks four questions: whether to ask you before deletes, before publishing and before sending public playtimes, and whether to back up what you delete.
 
-   ```json
-   {
-     "mcpServers": {
-       "infinitebacklog": {
-         "command": "C:/path/to/infinitebacklog-mcp/.venv/Scripts/python.exe",
-         "args": ["-m", "infinitebacklog_mcp.server"],
-         "cwd": "C:/path/to/infinitebacklog-mcp"
-       }
-     }
-   }
-   ```
+`ibl logout` ends the sign-in on the site and removes the token from your computer.
 
-   After `pip install -e .` you can use `"command": "infinitebacklog-mcp"` instead. Logs go to stderr.
+## First commands
 
-5. Start your MCP client. The first tool call asks which sign-in mode to use. You can also call `choose_browser` yourself.
-6. Sign in once. In a browser mode, the server signs in with `.env` when the browser first opens, or you can call `login`, or sign in by hand in the window. In HTTP mode, the server signs in with `.env` on the first call. Nothing opens.
-7. Try `search_games` and `list_collection`.
+```bash
+ibl search-games hades
+ibl get-game hades--1 --include stats
+ibl add-copy hades--1 --platform "Windows PC" --digital
+ibl set-game-progress hades--1 --status playing --hours 12
+ibl log-session hades--1 2026-12-20 --hours 2 --notes "Reached Elysium"
+ibl list-collection --status playing
+```
 
-## Sign-in modes
+Games are named by their slug, which `search-games` shows. Hades from 2020 is `hades--1`, because an older game already has `hades`.
 
-Nothing signs in or opens until you choose a mode. The choice lasts until the server stops and is never written to disk. To skip the question, set `IB_BROWSER`.
+`ibl --help` lists every command and `ibl <command> --help` shows its arguments. Add `--json` to get JSON for scripts. The exit code tells you what went wrong: 1 for an error from the site, 2 for wrong input or a missing approval, 3 for not found, 4 for not signed in, 5 for no connection.
 
-**Browser modes.** A window opens. Sign in there by hand, or let the server fill in `IB_USERNAME` and `IB_PASSWORD`. The session is saved in the server's profile folder and reused. The window stays visible, because Infinite Backlog renders blank in headless browsers. The options:
+## Connect an AI assistant
 
-- a Chromium-based browser that is your system default or currently open, started with the server's own private profile
-- Playwright's bundled Chromium, also with a private profile
-- an already-open browser with a local debug port (`--remote-debugging-port=9222`, or `IB_CDP_URL`). This uses that browser's real profile and opens one new tab. You opt in to this one.
-- any other Chromium-based browser you point to by path
+Add this to the MCP settings of your client:
 
-Firefox and Safari can't be driven this way. Pick the bundled Chromium if one of them is your default. The server never reads cookies or profile data from your everyday browser.
+```json
+{
+  "mcpServers": {
+    "infinitebacklog": {
+      "command": "infinitebacklog-mcp"
+    }
+  }
+}
+```
 
-**HTTP mode.** No browser. The server signs in through Infinite Backlog's own login form over HTTPS, with the standard authorization code and PKCE flow, then refreshes the token as needed. It identifies itself as `infinitebacklog-mcp`. It solves no captchas. If the login asks for a captcha or 2FA, it stops with `browser_sign_in_required`, and you switch to a browser mode. In HTTP mode, `open_site` and `current_url` don't apply.
+For Claude Code, this does the same:
 
-| | Browser mode | HTTP mode |
-| --- | --- | --- |
-| Needs a browser | Yes | No |
-| Sign in by hand | Yes | No |
-| Needs `IB_USERNAME` and `IB_PASSWORD` in `.env` | Optional | Yes |
-| Captcha or 2FA | Yes, by hand in the window | No, the server stops and asks you to switch |
+```bash
+claude mcp add --scope user infinitebacklog -- infinitebacklog-mcp
+```
 
-Neither mode writes tokens to disk. The password is never logged or returned.
+If the client cannot find the command, use the full path that `uv tool dir --bin` points to.
 
-## Supported tools
+You can sign in with `ibl login` beforehand. If you have not, the first tool that needs your account opens a terminal window on Windows, and you sign in there. The assistant never sees your password.
 
-Games are identified by their slug from `search_games`. You can own a game more than once, one copy per platform. Progress, acquisition, DLC, tags, play records and playthroughs belong to a copy. Ratings and reviews belong to the game. When a game has several copies, pass `collection_id` (shown by `list_collection_game_options`).
+## Tools
 
-Anything that deletes needs `confirm=true`.
+There are 31. In the terminal, write them with dashes: `search_games` is `ibl search-games`.
 
-### Catalog and game info
-
-| Tool | What it does |
+| Area | Tools |
 | --- | --- |
-| `search_games` | Search the catalog. Returns name, slug, year, type. |
-| `get_game` | Summary, platforms, developers, scores, average playtimes, and your status for that game. |
-| `list_related_content` | DLC, expansions, packs and add-ons, editions, bundles, remakes. |
-| `get_game_stats` | Community numbers: owners per status and completion, wishlists, rating distribution. |
-| `list_achievements` | Achievement and trophy sets (Steam, PlayStation, Xbox, GOG, RetroAchievements) with your progress. `include_list=true` lists every achievement. |
+| Games | `search_games`, `get_game`, `list_achievements` |
+| Collection | `list_collection`, `get_copies`, `add_copy`, `set_game_progress`, `set_game_details`, `set_game_acquisition`, `add_copy_content` |
+| Ratings and reviews | `set_rating`, `save_review` |
+| Play records | `list_play_records`, `set_play_record_category`, `set_play_record`, `link_play_records` |
+| Playthroughs | `list_playthroughs`, `save_playthrough`, `log_session`, `get_play_journal` |
+| Tags | `list_tags`, `set_tags` |
+| Wishlist and lists | `list_wishlist`, `save_wishlist_item`, `get_lists`, `save_list` |
+| Playtimes | `list_playtime_contributions`, `submit_playtime` |
+| Stats | `get_user_stats` |
+| Deleting | `delete_item` |
+| Account | `auth_status` |
 
-### Your collection
+You can own a game more than once, with one copy for each platform. Progress, purchase details, DLC, tags, play records and playthroughs belong to a copy; ratings and reviews belong to the game. If you own several copies, the tools ask for `collection_id`, which `get_copies` shows.
 
-| Tool | What it does |
-| --- | --- |
-| `list_collection` | Your games, filterable by status or title. |
-| `list_collection_game_options` | Everything about your copies of one game. |
-| `add_game_to_collection` | Add a game on a platform, physical or digital, with a starting status. |
-| `add_game_platform_copy` | Add another copy on a different platform. |
-| `set_game_progress` | Status, completion, progress bar (0-100), notes, playtime and playtime type, times finished, completion date. |
-| `set_game_details` | Platform, ownership, digital or physical, region, edition, lent to or borrowed from. |
-| `set_game_acquisition` | How and where you got it, date, price, notes, digital store, and condition for physical copies. |
-| `delete_game_copy` | Remove one copy. |
+Play records are your own notes on a copy, kept in categories. A category is one of five kinds: `keyValue`, `checkbox`, `progress`, `table` or `text`.
 
-### DLC and add-ons
+Creating new tags needs a supporter account on Infinite Backlog.
 
-| Tool | What it does |
-| --- | --- |
-| `list_collection_content_menus` | DLC and packs attached to a copy, and the ones you can still add. |
-| `add_game_content` | Attach DLC, expansions, packs or add-ons by name (or IGDB id). Already-owned items are skipped. |
-| `remove_game_content` | Detach them again. |
+## Approval and backups
 
-### Ratings and reviews
+Three things ask you first: deleting, publishing a review or list, and sending a playtime to the public data. You see what is about to change and answer yes or no. In the terminal, `--yes` skips the question.
 
-| Tool | What it does |
-| --- | --- |
-| `set_game_rating` | Overall 1-10, plus Gameplay, Story, Visual, Audio and Playability. `clear=true` removes it. |
-| `add_game_review` | Write or edit a review. A draft unless `publish=true` (needs 800+ characters and a score). |
-| `delete_game_review` | Delete it. A published review also needs `published=true`. |
+An assistant asks through your MCP client. If the client cannot show a question, the tool returns a preview and a one-time code. The code works only for that exact change, for ten minutes, and the assistant should pass it only after you agree. An assistant that can run commands on your computer can also pass `--yes` or change `ibl settings` itself, so keep that in mind when you let one use your terminal.
 
-### Play records
+To change what asks first:
 
-Play records are your own notes and checklists for a copy, grouped in categories. Five types:
+```bash
+ibl settings
+ibl settings --deletes auto --publishing ask
+```
 
-- `keyValue`: name and value ("Final boss" / "Beaten")
-- `checkbox`: a checklist, with optional earned dates (good for tracking achievements by hand)
-- `progress`: earned / total, with an optional description
-- `table`: rows of columns
-- `text`: one free-text note
+Before a delete, the full item is saved in `.config/infinitebacklog/backups` in your home folder. If the backup cannot be written, nothing is deleted. To bring something back:
 
-| Tool | What it does |
-| --- | --- |
-| `list_play_records` | All categories and rows, numbered from 1. |
-| `set_play_record_category` | Add, nest, rename or restyle a category. |
-| `set_play_record` | Add a row, or update one by number or name. |
-| `remove_play_record` | Remove a row, or a whole category. |
-| `copy_play_records` | Copy one copy's play records to another copy of the same game. The target must have none yet. |
-| `share_play_records` | Share with another copy of the same game (`share=true`), or stop sharing (`share=false`). |
+```bash
+ibl backups
+ibl restore 20261222-163712-tag-3f9a
+```
 
-### Playthroughs and sessions
-
-| Tool | What it does |
-| --- | --- |
-| `list_playthroughs` | Playthroughs of a copy with their sessions. |
-| `set_playthrough` | Create or edit one: name, type, difficulty, notes, playtime. `extra_hours` and `extra_minutes` add time on top. |
-| `remove_playthrough` | Delete a playthrough and its sessions. |
-| `add_play_session` | Log a session: date, time played, status, notes. Pass `session_id` to edit one. |
-| `remove_play_session` | Delete a session. |
-| `get_play_journal` | Your latest sessions across all games. |
-
-### Tags and stats
-
-| Tool | What it does |
-| --- | --- |
-| `list_custom_tags` | Your custom tags. |
-| `set_game_tags` | Add or remove tags on a copy. Creating new tags needs an Infinite Backlog supporter account (otherwise `feature_locked`). |
-| `delete_custom_tag` | Remove a tag from your library. |
-| `get_user_stats` | Collection, activity, achievement and rating stats, plus a yearly or monthly recap. |
-
-### Wishlist
-
-| Tool | What it does |
-| --- | --- |
-| `list_wishlist` | Your wishlist, with notes, pre-order and favourite flags. |
-| `add_to_wishlist` | Add a game, or update one already on the list (`notes`, `preorder`). |
-| `remove_from_wishlist` | Remove a game. Needs `confirm=true`. |
-
-### Custom lists
-
-Lists are public once published, so they stay drafts unless you pass `publish=true`. Only your own lists can be changed or deleted.
-
-| Tool | What it does |
-| --- | --- |
-| `list_my_lists` | Your lists: title, published flag, number of games, last update. |
-| `get_list` | One list with its games in order. |
-| `create_list` | New list from comma-separated game slugs. |
-| `update_list` | Change `title`, `description`, `add_games`, `remove_games`, `ranked` or `publish`. |
-| `delete_list` | Delete one of your lists. Needs `confirm=true`. |
-
-### Playtime contributions
-
-Submitted times go to Infinite Backlog's public playtime data. There is no delete. Submitting again replaces your figures.
-
-| Tool | What it does |
-| --- | --- |
-| `list_playtime_contributions` | The playtime figures you have submitted, newest first. |
-| `submit_playtime` | Submit time to beat and time to complete. Needs a copy marked Beaten or Completed, and `confirm=true`. |
-
-### Session
-
-| Tool | What it does |
-| --- | --- |
-| `choose_browser` | List the sign-in options, or record the one you picked (including HTTP mode). |
-| `login` | Sign in with `.env` credentials. Works in browser modes and HTTP mode. |
-| `open_site`, `current_url`, `close_browser` | Browser modes only. Open a page in the server's window, show where it is, close it. |
+A restored item gets a new id. Reviews and lists come back as drafts, and a restored tag is not put back on your games. Edits are not backed up, only deletes.
 
 ## Settings
 
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `IB_USERNAME`, `IB_PASSWORD` | empty | Sign-in for `login` and HTTP mode. Keep them out of git. |
-| `IB_BROWSER` | empty (ask) | Pre-approve a sign-in mode: `bundled`, `default`, `attach` or `http`. |
-| `IB_BROWSER_PATH` | empty | Pre-approve a specific Chromium-based browser by path. |
-| `IB_CDP_URL` | `http://127.0.0.1:9222` | Local debug endpoint for the attach option. Only localhost is accepted. |
-| `IB_HEADLESS` | `false` | Leave it off: the site renders blank headless. Browser modes only. |
-| `IB_VIEWPORT_WIDTH`, `IB_VIEWPORT_HEIGHT` | 1280 x 800 | Window size. Browser modes only. |
-| `IB_CHROMIUM_NO_SANDBOX` | `false` | Containers only. |
+These environment variables are optional. Put them in the `env` part of your MCP settings, or set them in your shell.
 
-## Supported Platforms
+| Variable | What it does |
+| --- | --- |
+| `IB_TOOLSETS` | Offers only some groups of tools, for example `catalog,collection,wishlist`. The groups are `catalog`, `collection`, `reviews`, `play_records`, `playthroughs`, `tags`, `wishlist`, `lists`, `playtime`, `stats` and `delete`. |
+| `IB_READ_ONLY` | `1` leaves out every tool that changes something. |
+| `IB_LOGIN_ON_DEMAND` | `off` never opens a sign-in window. Use it for unattended runs. |
+| `IB_CONFIG_DIR` | Another folder for settings and backups. |
+| `IB_USERNAME`, `IB_PASSWORD` | Read only by `ibl login --from-env`, from the environment or a `.env` file in the current folder. |
 
-Windows only for now. Other systems are untested. The code is written for them, so reports are welcome.
+## Limits
+
+- It cannot change your profile, account settings, friends or feed.
+- It calls only the API addresses on its own list, and only on infinitebacklog.net.
+- It does not get past a captcha or a second sign-in step. If the site asks for one, `ibl login` stops and says so.
+- A submitted playtime cannot be deleted, only replaced.
+- It is used and tested on Windows. macOS and Linux should work, except for the sign-in window; reports are welcome.
+
+## Working on the code
+
+In a clone of this repository:
+
+```bash
+pip install -e .
+python -m unittest discover -s tests
+```
+
+The tests use a made-up site, so they need no account and send nothing to Infinite Backlog.
 
 ## More
 
-- [docs/api-v2.md](docs/api-v2.md): the endpoints and payloads this server uses. If Infinite Backlog changes its API, start there.
-- [AGENTS.md](AGENTS.md): notes for assistants calling the tools.
-- [CHANGELOG.md](CHANGELOG.md): what changed in each release.
+- [CHANGELOG.md](CHANGELOG.md) has the changes in each release, with old and new tool names for 3.0.
+- [docs/api-v2.md](docs/api-v2.md) describes the API calls. Start there if the site changes.
+- [AGENTS.md](AGENTS.md) has notes for assistants.
 
 ## License
 
