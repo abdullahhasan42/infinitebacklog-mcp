@@ -263,7 +263,7 @@ def _approver(yes: bool) -> Callable[[ApprovalRequest], Any]:
             raise OpError(
                 "approval_needed",
                 "This needs your approval first, so nothing was changed.",
-                hint="Add --yes to the command to go ahead.",
+                hint="Show this to the user first. If they agree, run the command again with --yes.",
                 failure="input",
                 details={"preview": preview_text(request)},
             )

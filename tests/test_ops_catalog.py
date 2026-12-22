@@ -21,7 +21,7 @@ GAME = {
 LINE = {"id": 3, "name": "Hades", "slug": "hades--1", "year": 2020, "category": "main_game"}
 CONCISE = {
     **LINE, "summary": "Escape.", "platforms": ["Windows PC", "Nintendo Switch"], "developers": ["Supergiant"],
-    "ib_rating": 9.1, "ib_rating_count": 4, "critic_rating": 93, "playtime": {"completed": 100},
+    "ib_rating": 9.1, "ib_rating_count": 4, "critic_rating": 93, "playtime_minutes": {"completed": 100},
     "mine": {"user_rating": {"score": 9}},
 }
 PLATFORMS = {"platforms": [{"id": 6, "name": "Windows PC"}, {"id": 130, "name": "Nintendo Switch"}]}

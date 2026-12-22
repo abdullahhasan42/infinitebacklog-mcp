@@ -100,7 +100,7 @@ async def get_game(client: IBClient, slug: Slug, include: Include = None, detail
         "ib_rating": game.get("rating_ib"),
         "ib_rating_count": game.get("rating_count_ib"),
         "critic_rating": game.get("aggregated_rating"),
-        "playtime": game.get("playtime"),
+        "playtime_minutes": game.get("playtime"),
         "mine": {k: game.get(k) for k in _MINE if game.get(k) not in (None, {}, [])},
     }
     if detail == "full":
