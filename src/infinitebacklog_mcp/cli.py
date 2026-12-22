@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import contextlib
+import ctypes
 import getpass
 import json
 import os
@@ -349,6 +350,7 @@ def _login_window(client: IBClient) -> int:
             if client.signed_in():
                 print("You are already signed in.")
                 return 0
+            _window_intro()
             code = _window_tries(client)
         except OpError as error:
             code = _fail(error, False)
@@ -359,6 +361,20 @@ def _login_window(client: IBClient) -> int:
         return code
     finally:
         lock.__exit__(None, None, None)
+
+
+def _window_intro() -> None:
+    """The window opens by itself, so it says who opened it and where the password goes."""
+    if sys.platform == "win32" and sys.stderr.isatty():
+        ctypes.windll.kernel32.SetConsoleTitleW("Sign in to Infinite Backlog")
+    _say(
+        "Sign in to Infinite Backlog",
+        "",
+        "An assistant on this computer needs your Infinite Backlog account, so its server opened this window.",
+        "Your password goes to infinitebacklog.net only. It is not saved, and the assistant does not see it.",
+        "Close the window if you did not expect it.",
+        "",
+    )
 
 
 def _window_tries(client: IBClient) -> int:

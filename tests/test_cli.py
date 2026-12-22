@@ -379,6 +379,8 @@ class AccountTests(Case):
         self.assertEqual((code, out, self.net.calls), (1, "Another sign-in window is open.\n", []))
         code, out, err = self.ibl("login", "--window", typed="tester\n\n\n\n\n\n")
         self.assertEqual(code, 0)
+        self.assertTrue(err.startswith("Sign in to Infinite Backlog\n"))
+        self.assertLess(err.index("the assistant does not see it"), err.index("Username or email:"))
         self.assertTrue(err.endswith("Press Enter to close this window."))
         code, out, _ = self.ibl("login", "--window")
         self.assertEqual((code, out), (0, "You are already signed in.\n"))
