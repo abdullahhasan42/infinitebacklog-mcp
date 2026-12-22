@@ -18,7 +18,9 @@ classifiers = [
 ]
 dependencies = [
   "mcp>=2.0.0",
+  "pydantic>=2.7",
   "playwright>=1.40.0",
+  "keyring>=25",
 ]
 
 [project.scripts]
