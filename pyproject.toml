@@ -25,6 +25,7 @@ dependencies = [
 
 [project.scripts]
 infinitebacklog-mcp = "infinitebacklog_mcp.server:main"
+ibl = "infinitebacklog_mcp.cli:main"
 
 [build-system]
 requires = ["hatchling"]
